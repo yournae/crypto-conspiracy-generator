@@ -1,0 +1,61 @@
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Float, Boolean
+from sqlalchemy.orm import sessionmaker, declarative_base
+from datetime import datetime
+import os
+
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./conspiracies.db")
+
+engine = create_engine(
+    DATABASE_URL, connect_args={"check_same_thread": False} if "sqlite" in DATABASE_URL else {}
+)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+
+class Conspiracy(Base):
+    __tablename__ = "conspiracies"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String, index=True)
+    theory = Column(Text)
+    category = Column(String, index=True)
+    confidence = Column(Float, default=0.5)
+    keywords = Column(String)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class Prediction(Base):
+    __tablename__ = "predictions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    conspiracy_id = Column(Integer, index=True)
+    prediction = Column(Text)
+    target_date = Column(String)
+    outcome = Column(String, nullable=True)
+    accuracy_score = Column(Float, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    resolved_at = Column(DateTime, nullable=True)
+
+
+class Evidence(Base):
+    __tablename__ = "evidence"
+
+    id = Column(Integer, primary_key=True, index=True)
+    conspiracy_id = Column(Integer, index=True)
+    source = Column(String)
+    description = Column(Text)
+    strength = Column(Float, default=0.5)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+def init_db():
+    Base.metadata.create_all(bind=engine)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
