@@ -2,7 +2,7 @@ from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from contextlib import asynccontextmanager
-from app.database import get_db, init_db, Prediction
+from app.database import get_db, init_db
 from app.schemas import (
     ConspiracyCreate, ConspiracyResponse, ConspiracyWithDetails,
     PredictionCreate, PredictionResponse,

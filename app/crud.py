@@ -59,7 +59,7 @@ def get_predictions_by_conspiracy(db: Session, conspiracy_id: int) -> List[Predi
 
 def get_pending_predictions(db: Session) -> List[Prediction]:
     """Get all pending predictions"""
-    return db.query(Prediction).filter(Prediction.outcome == None).all()
+    return db.query(Prediction).filter(Prediction.outcome.is_(None)).all()
 
 
 def resolve_prediction(db: Session, prediction_id: int, outcome: str, accuracy_score: float) -> Optional[Prediction]:
@@ -110,7 +110,7 @@ def get_conspiracy_stats(db: Session) -> dict:
         by_category[category] = count
 
     total_predictions = db.query(Prediction).count()
-    pending_predictions = db.query(Prediction).filter(Prediction.outcome == None).count()
+    pending_predictions = db.query(Prediction).filter(Prediction.outcome.is_(None)).count()
     resolved_predictions = total_predictions - pending_predictions
 
     return {
