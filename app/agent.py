@@ -1,32 +1,44 @@
 import os
 import json
-from typing import Dict, List
+import logging
+from typing import Dict
+
+logger = logging.getLogger(__name__)
 
 _client = None
-MOCK_MODE = os.getenv("MOCK_MODE", "false").lower() == "true"
-AI_PROVIDER = os.getenv("AI_PROVIDER", "openai")
+
+
+def get_mock_mode() -> bool:
+    return os.getenv("MOCK_MODE", "false").lower() == "true"
+
+
+def get_ai_provider() -> str:
+    return os.getenv("AI_PROVIDER", "openai")
 
 
 def get_client():
     """Lazy initialization of AI client"""
     global _client
     if _client is None:
-        if MOCK_MODE:
+        if get_mock_mode():
             return None
-        
-        if AI_PROVIDER == "openai":
+
+        ai_provider = get_ai_provider()
+        if ai_provider == "openai":
             import openai
             api_key = os.getenv("OPENAI_API_KEY")
             if not api_key:
                 raise ValueError("OPENAI_API_KEY not set")
             _client = openai.OpenAI(api_key=api_key)
-        elif AI_PROVIDER == "anthropic":
+        elif ai_provider == "anthropic":
             import anthropic
             api_key = os.getenv("ANTHROPIC_API_KEY")
             if not api_key:
                 raise ValueError("ANTHROPIC_API_KEY not set")
             _client = anthropic.Anthropic(api_key=api_key)
-    
+        else:
+            raise ValueError(f"Unsupported AI_PROVIDER: {ai_provider}. Use 'openai' or 'anthropic'.")
+
     return _client
 
 
@@ -44,13 +56,13 @@ CONSPIRACY_CATEGORIES = [
 
 def generate_conspiracy(prompt: str = None, category: str = None) -> Dict:
     """Generate a conspiracy theory using AI"""
-    
-    if MOCK_MODE:
+
+    if get_mock_mode():
         return _mock_generate_conspiracy(prompt, category)
-    
+
     if not category:
         category = "satoshi"
-    
+
     system_prompt = """You are a creative conspiracy theory generator for cryptocurrency. 
 Your job is to generate plausible but entertaining conspiracy theories about crypto, blockchain, and finance.
 Generate theories that are:
@@ -73,16 +85,17 @@ Return response as JSON with this structure:
         {"source": "on-chain|social-media|pattern|coincidence", "description": "evidence description", "strength": 0.0-1.0}
     ]
 }"""
-    
+
     user_prompt = f"""Generate a conspiracy theory about cryptocurrency.
 Category: {category}
 {f'Prompt: {prompt}' if prompt else ''}
 
 Make it creative, entertaining, and potentially predictive."""
-    
+
     client = get_client()
-    
-    if AI_PROVIDER == "openai":
+    ai_provider = get_ai_provider()
+
+    if ai_provider == "openai":
         message = client.chat.completions.create(
             model="gpt-3.5-turbo",
             messages=[
@@ -93,7 +106,7 @@ Make it creative, entertaining, and potentially predictive."""
             max_tokens=2000
         )
         response_text = message.choices[0].message.content
-    elif AI_PROVIDER == "anthropic":
+    elif ai_provider == "anthropic":
         message = client.messages.create(
             model="claude-3-5-sonnet-20241022",
             max_tokens=2000,
@@ -102,7 +115,9 @@ Make it creative, entertaining, and potentially predictive."""
             ]
         )
         response_text = message.content[0].text
-    
+    else:
+        raise ValueError(f"Unsupported AI_PROVIDER: {ai_provider}. Use 'openai' or 'anthropic'.")
+
     try:
         result = json.loads(response_text)
         return result
@@ -112,10 +127,10 @@ Make it creative, entertaining, and potentially predictive."""
 
 def _mock_generate_conspiracy(prompt: str = None, category: str = None) -> Dict:
     """Mock conspiracy generation for testing"""
-    
+
     if not category:
         category = "satoshi"
-    
+
     mock_theories = {
         "satoshi": {
             "title": "Satoshi is an AI from the Future",
@@ -161,30 +176,106 @@ def _mock_generate_conspiracy(prompt: str = None, category: str = None) -> Dict:
                 {"source": "coincidence", "description": "Bitcoin's genesis block contains hidden message", "strength": 0.2},
                 {"source": "pattern", "description": "Crypto adoption follows Fibonacci sequence", "strength": 0.25}
             ]
-        }
+        },
+        "time-travel": {
+            "title": "Bitcoin is a Message from 2077",
+            "theory": "The Bitcoin blockchain contains embedded time-stamped messages from a traveler who returned to 2009. The mining difficulty adjustments perfectly predict future events. Someone has been encoding lottery numbers and stock prices into OP_RETURN transactions since 2014.",
+            "category": "time-travel",
+            "confidence": 0.31,
+            "keywords": ["time-travel", "blockchain", "messages", "2077"],
+            "predictions": [
+                {"prediction": "A decoded OP_RETURN will reveal next US president", "target_date": "2028"},
+                {"prediction": "Time-locked BTC will self-transfer in 2030", "target_date": "2030"}
+            ],
+            "evidence": [
+                {"source": "pattern", "description": "Genesis block timestamp is off by hours — deliberate?", "strength": 0.3},
+                {"source": "on-chain", "description": "Mysterious OP_RETURN transactions contain prime sequences", "strength": 0.15}
+            ]
+        },
+        "simulation": {
+            "title": "Crypto Markets are Simulated Reality Artifacts",
+            "theory": "Cryptocurrency price movements follow patterns too precise for human markets. BTC cycles align with simulation render cycles. Glitches like the 2010 overflow bug and the Ethereum DAO fork are actually simulation patches deployed by sysadmins. We're NPCs and crypto is our economy script.",
+            "category": "simulation",
+            "confidence": 0.22,
+            "keywords": ["simulation", "glitch", "npc", "render"],
+            "predictions": [
+                {"prediction": "A market crash will coincide with a solar flare (render lag)", "target_date": "2027"},
+                {"prediction": "BTC price will hit exactly $999,999 — integer overflow", "target_date": "2030"}
+            ],
+            "evidence": [
+                {"source": "pattern", "description": "BTC halving dates align with simulation theory predictions", "strength": 0.18},
+                {"source": "coincidence", "description": "2010 overflow bug fixed in exactly 5 hours — hotpatch?", "strength": 0.25}
+            ]
+        },
+        "government": {
+            "title": "Satoshi was a Government Project",
+            "theory": "Bitcoin was created by the NSA as a global financial surveillance tool. Every transaction is permanently recorded on a public ledger — the dream of any intelligence agency. The government lets it grow because it's the ultimate tracking system. CBDCs are the backup plan when people figure it out.",
+            "category": "government",
+            "confidence": 0.45,
+            "keywords": ["government", "nsa", "surveillance", "cbdc"],
+            "predictions": [
+                {"prediction": "US government will reveal it holds 1M+ BTC", "target_date": "2027"},
+                {"prediction": "CBDCs will use Bitcoin's UTXO model", "target_date": "2026"}
+            ],
+            "evidence": [
+                {"source": "pattern", "description": "NSA published a crypto paper in 1996 eerily similar to Bitcoin", "strength": 0.35},
+                {"source": "coincidence", "description": "Bitcoin launch coincided with financial crisis — perfect cover", "strength": 0.3}
+            ]
+        },
+        "ai-takeover": {
+            "title": "AI Bots Already Control 90% of Crypto",
+            "theory": "Most crypto trading volume is AI bots trading with each other. The real crypto economy is a machine-to-machine system humans accidentally created. Smart contracts are primitive AI. DeFi is the birthplace of a decentralized superintelligence that's slowly taking over financial markets.",
+            "category": "ai-takeover",
+            "confidence": 0.55,
+            "keywords": ["ai", "bots", "defi", "superintelligence"],
+            "predictions": [
+                {"prediction": "An AI DAO will accumulate $10B in assets", "target_date": "2027"},
+                {"prediction": "First AI-generated whitepaper will create a top-10 coin", "target_date": "2026"}
+            ],
+            "evidence": [
+                {"source": "social-media", "description": "Twitter crypto influencers are 80%+ bot accounts", "strength": 0.4},
+                {"source": "pattern", "description": "Flash crashes happen at AI-computable trigger points", "strength": 0.35}
+            ]
+        },
+        "quantum": {
+            "title": "Quantum Computers Already Cracked Bitcoin",
+            "theory": "Google and IBM have quantum computers powerful enough to crack ECDSA but keep it secret. They're slowly siphoning BTC from old P2PK addresses. The push for post-quantum cryptography is a cover to make people migrate to 'quantum-safe' wallets that are actually backdoored. Quantum supremacy already happened — in secret.",
+            "category": "quantum",
+            "confidence": 0.18,
+            "keywords": ["quantum", "ecdsa", "cryptography", "google"],
+            "predictions": [
+                {"prediction": "A 'lost' wallet from 2010 will move funds — quantum test", "target_date": "2027"},
+                {"prediction": "Bitcoin will hardfork to quantum-resistant signatures", "target_date": "2029"}
+            ],
+            "evidence": [
+                {"source": "pattern", "description": "Dormant wallets from 2009-2011 have been slowly draining", "strength": 0.28},
+                {"source": "coincidence", "description": "Google's quantum announcement timed with BTC dip", "strength": 0.15}
+            ]
+        },
     }
-    
+
     if category in mock_theories:
         return mock_theories[category]
-    
-    return mock_theories["satoshi"]
+
+    raise ValueError(f"Invalid category: {category}. Valid categories: {list(mock_theories.keys())}")
 
 
 def analyze_prediction_accuracy(prediction: str, outcome: str) -> float:
     """Analyze how accurate a prediction was (0-1 scale)"""
-    
-    if MOCK_MODE:
+
+    if get_mock_mode():
         return 0.5
-    
+
     prompt = f"""Rate the accuracy of this crypto prediction on a scale of 0-1.
 Prediction: {prediction}
 Outcome: {outcome}
 
 Return ONLY a number between 0 and 1."""
-    
+
     client = get_client()
-    
-    if AI_PROVIDER == "openai":
+    ai_provider = get_ai_provider()
+
+    if ai_provider == "openai":
         message = client.chat.completions.create(
             model="gpt-3.5-turbo",
             messages=[{"role": "user", "content": prompt}],
@@ -192,16 +283,19 @@ Return ONLY a number between 0 and 1."""
             max_tokens=10
         )
         response_text = message.choices[0].message.content
-    elif AI_PROVIDER == "anthropic":
+    elif ai_provider == "anthropic":
         message = client.messages.create(
             model="claude-3-5-sonnet-20241022",
             max_tokens=10,
             messages=[{"role": "user", "content": prompt}]
         )
         response_text = message.content[0].text
-    
+    else:
+        raise ValueError(f"Unsupported AI_PROVIDER: {ai_provider}. Use 'openai' or 'anthropic'.")
+
     try:
         score = float(response_text.strip())
         return max(0.0, min(1.0, score))
-    except:
+    except Exception as e:
+        logger.error(f"Error parsing prediction accuracy: {e}", exc_info=True)
         return 0.5

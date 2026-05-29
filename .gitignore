@@ -12,3 +12,18 @@ dist/
 build/
 *.egg-info/
 test_venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# SQLite
+*.sqlite3

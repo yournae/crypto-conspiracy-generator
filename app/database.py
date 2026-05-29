@@ -1,6 +1,6 @@
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Float, Boolean
 from sqlalchemy.orm import sessionmaker, declarative_base
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./conspiracies.db")
@@ -12,6 +12,10 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
+def _utcnow():
+    return datetime.now(timezone.utc)
+
+
 class Conspiracy(Base):
     __tablename__ = "conspiracies"
 
@@ -21,8 +25,8 @@ class Conspiracy(Base):
     category = Column(String, index=True)
     confidence = Column(Float, default=0.5)
     keywords = Column(String)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow)
 
 
 class Prediction(Base):
@@ -34,7 +38,7 @@ class Prediction(Base):
     target_date = Column(String)
     outcome = Column(String, nullable=True)
     accuracy_score = Column(Float, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
     resolved_at = Column(DateTime, nullable=True)
 
 
@@ -46,7 +50,7 @@ class Evidence(Base):
     source = Column(String)
     description = Column(Text)
     strength = Column(Float, default=0.5)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
 
 
 def init_db():
