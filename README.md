@@ -9,7 +9,7 @@ AI-powered conspiracy theory generator for cryptocurrency. Generate creative, en
 - **Prediction Tracking**: Track predictions and their outcomes over time
 - **Evidence System**: Attach evidence to theories with strength ratings
 - **Mock Mode**: Works without API keys using pre-generated theories
-- **RESTful API**: Full-featured API with 15+ endpoints
+- **RESTful API**: Full-featured API with 12 endpoints
 - **Statistics Dashboard**: Track theory counts, predictions, accuracy
 
 ## Quick Start
@@ -152,9 +152,6 @@ pip install -e ".[dev]"
 
 # Run tests
 MOCK_MODE=true pytest tests/ -v
-
-# Run with coverage
-pytest tests/ --cov=app --cov-report=html
 ```
 
 ### Code Quality

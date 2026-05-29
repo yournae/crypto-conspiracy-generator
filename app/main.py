@@ -1,7 +1,8 @@
 from fastapi import FastAPI, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from contextlib import asynccontextmanager
-from app.database import get_db, init_db
+from app.database import get_db, init_db, Prediction
 from app.schemas import (
     ConspiracyCreate, ConspiracyResponse, ConspiracyWithDetails,
     PredictionCreate, PredictionResponse,
@@ -11,6 +12,12 @@ from app.schemas import (
 from app import crud
 from app.agent import generate_conspiracy, analyze_prediction_accuracy
 from typing import List
+
+
+VALID_CATEGORIES = [
+    "satoshi", "illuminati", "aliens", "time-travel",
+    "simulation", "government", "ai-takeover", "quantum"
+]
 
 
 @asynccontextmanager
@@ -26,6 +33,14 @@ app = FastAPI(
     version="0.1.0",
     description="AI-powered conspiracy theory generator with prediction tracking",
     lifespan=lifespan
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://localhost:8080"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -60,24 +75,30 @@ def generate_conspiracy_endpoint(
     db: Session = Depends(get_db)
 ):
     """Generate a new conspiracy theory using AI"""
-    
+
+    if request.category and request.category not in VALID_CATEGORIES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid category. Choose from: {VALID_CATEGORIES}"
+        )
+
     # Generate using AI
     generated = generate_conspiracy(
         prompt=request.prompt,
         category=request.category
     )
-    
+
     # Save to database
     db_conspiracy = crud.create_conspiracy(db, generated)
-    
+
     # Add predictions
     for pred_data in generated.get("predictions", []):
         crud.create_prediction(db, db_conspiracy.id, pred_data)
-    
+
     # Add evidence
     for evid_data in generated.get("evidence", []):
         crud.create_evidence(db, db_conspiracy.id, evid_data)
-    
+
     return generated
 
 
@@ -94,15 +115,22 @@ def get_conspiracy(conspiracy_id: int, db: Session = Depends(get_db)):
     conspiracy = crud.get_conspiracy(db, conspiracy_id)
     if not conspiracy:
         raise HTTPException(status_code=404, detail="Conspiracy not found")
-    
+
     predictions = crud.get_predictions_by_conspiracy(db, conspiracy_id)
     evidence = crud.get_evidence_by_conspiracy(db, conspiracy_id)
-    
-    return {
-        **conspiracy.__dict__,
-        "predictions": predictions,
-        "evidence": evidence
-    }
+
+    return ConspiracyWithDetails(
+        id=conspiracy.id,
+        title=conspiracy.title,
+        theory=conspiracy.theory,
+        category=conspiracy.category,
+        confidence=conspiracy.confidence,
+        keywords=conspiracy.keywords,
+        created_at=conspiracy.created_at,
+        updated_at=conspiracy.updated_at,
+        predictions=predictions,
+        evidence=evidence
+    )
 
 
 @app.get("/conspiracies/category/{category}", response_model=List[ConspiracyResponse])
@@ -122,7 +150,7 @@ def add_prediction(
     conspiracy = crud.get_conspiracy(db, conspiracy_id)
     if not conspiracy:
         raise HTTPException(status_code=404, detail="Conspiracy not found")
-    
+
     prediction = crud.create_prediction(db, conspiracy_id, request.model_dump())
     return prediction
 
@@ -133,7 +161,7 @@ def get_predictions(conspiracy_id: int, db: Session = Depends(get_db)):
     conspiracy = crud.get_conspiracy(db, conspiracy_id)
     if not conspiracy:
         raise HTTPException(status_code=404, detail="Conspiracy not found")
-    
+
     predictions = crud.get_predictions_by_conspiracy(db, conspiracy_id)
     return predictions
 
@@ -152,13 +180,13 @@ def resolve_prediction(
     db: Session = Depends(get_db)
 ):
     """Resolve a prediction with outcome"""
-    prediction = db.query(crud.Prediction).filter(crud.Prediction.id == prediction_id).first()
+    prediction = crud.get_prediction(db, prediction_id)
     if not prediction:
         raise HTTPException(status_code=404, detail="Prediction not found")
-    
+
     # Analyze accuracy
     accuracy = analyze_prediction_accuracy(prediction.prediction, outcome)
-    
+
     resolved = crud.resolve_prediction(db, prediction_id, outcome, accuracy)
     return resolved
 
@@ -173,7 +201,7 @@ def add_evidence(
     conspiracy = crud.get_conspiracy(db, conspiracy_id)
     if not conspiracy:
         raise HTTPException(status_code=404, detail="Conspiracy not found")
-    
+
     evidence = crud.create_evidence(db, conspiracy_id, request.model_dump())
     return evidence
 
@@ -184,7 +212,7 @@ def get_evidence(conspiracy_id: int, db: Session = Depends(get_db)):
     conspiracy = crud.get_conspiracy(db, conspiracy_id)
     if not conspiracy:
         raise HTTPException(status_code=404, detail="Conspiracy not found")
-    
+
     evidence = crud.get_evidence_by_conspiracy(db, conspiracy_id)
     return evidence
 
