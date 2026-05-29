@@ -1,8 +1,12 @@
 from fastapi.testclient import TestClient
 from app.main import app
+from app.database import init_db
 import os
 
 os.environ["MOCK_MODE"] = "true"
+
+# Initialize database before tests
+init_db()
 
 client = TestClient(app)
 
